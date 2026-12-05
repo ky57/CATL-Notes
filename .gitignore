@@ -28,3 +28,9 @@ Desktop.ini
 停止服务.bat
 scripts/start_background.ps1
 scripts/stop_background.ps1
+
+# Xcode
+xcuserdata/
+DerivedData/
+build/
+*.xcuserstate
