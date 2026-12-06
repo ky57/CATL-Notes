@@ -167,7 +167,9 @@ struct CustomIPField: View {
     var compact = false
     @Environment(AppModel.self) private var model
     @State private var draft = ""
+    @State private var portDraft = ""
     @FocusState private var focused: Bool
+    @FocusState private var portFocused: Bool
 
     var body: some View {
         HStack(spacing: 8) {
@@ -186,34 +188,63 @@ struct CustomIPField: View {
                         draft = filtered
                     }
                 }
-            Text(ServerEndpoint.portText)
+            Text(":")
                 .font(compact ? .footnote.monospaced() : .body.monospaced())
                 .foregroundStyle(.secondary)
-                .accessibilityLabel("端口 \(ServerEndpoint.portText)")
+            TextField("端口", text: $portDraft)
+                .textFieldStyle(.roundedBorder)
+                .keyboardType(.numberPad)
+                .font(compact ? .footnote.monospaced() : .body.monospaced())
+                .focused($portFocused)
+                .frame(width: compact ? 56 : 64)
+                .accessibilityLabel("自定义端口")
+                .onSubmit { apply() }
+                .onChange(of: portDraft) { _, newValue in
+                    let filtered = String(newValue.filter(\.isNumber).prefix(5))
+                    if filtered != newValue {
+                        portDraft = filtered
+                    }
+                }
             Button("使用") {
                 apply()
             }
             .buttonStyle(.borderedProminent)
             .controlSize(compact ? .small : .regular)
         }
-        .onAppear { draft = model.customHost }
+        .onAppear {
+            draft = model.customHost
+            portDraft = String(model.customPort)
+        }
         .onChange(of: model.customHost) { _, newValue in
             if !focused {
                 draft = newValue
             }
         }
+        .onChange(of: model.customPort) { _, newValue in
+            if !portFocused {
+                portDraft = String(newValue)
+            }
+        }
         .onChange(of: focused) { _, isFocused in
-            if !isFocused, draft != model.customHost {
-                apply()
+            if !isFocused {
+                applyIfChanged()
+            }
+        }
+        .onChange(of: portFocused) { _, isFocused in
+            if !isFocused {
+                applyIfChanged()
             }
         }
     }
 
+    private func applyIfChanged() {
+        guard draft != model.customHost || portDraft != String(model.customPort) else { return }
+        apply()
+    }
+
     private func apply() {
-        if model.useCustomHost(draft) {
-            draft = model.customHost
-        } else {
-            draft = model.customHost
-        }
+        _ = model.useCustomEndpoint(host: draft, port: portDraft)
+        draft = model.customHost
+        portDraft = String(model.customPort)
     }
 }

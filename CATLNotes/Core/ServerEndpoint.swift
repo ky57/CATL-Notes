@@ -29,8 +29,19 @@ enum ServerEndpoint: String, CaseIterable, Identifiable, Hashable, Sendable {
         return "9527"
     }()
 
+    static var defaultPort: Int {
+        Int(portText) ?? 9527
+    }
+
     var port: Int {
-        Int(Self.portText) ?? 9527
+        Self.defaultPort
+    }
+
+    func resolvedPort(customPort: Int?) -> Int {
+        if self == .custom, let customPort, (1...65535).contains(customPort) {
+            return customPort
+        }
+        return port
     }
 
     func resolvedHost(dorm: String, company: String, custom: String) -> String {
@@ -44,10 +55,10 @@ enum ServerEndpoint: String, CaseIterable, Identifiable, Hashable, Sendable {
         }
     }
 
-    func baseURL(dorm: String, company: String, custom: String) -> URL? {
+    func baseURL(dorm: String, company: String, custom: String, customPort: Int? = nil) -> URL? {
         let resolved = resolvedHost(dorm: dorm, company: company, custom: custom)
         guard Self.isValidIPv4(resolved) else { return nil }
-        return URL(string: "http://\(resolved):\(Self.portText)")
+        return URL(string: "http://\(resolved):\(resolvedPort(customPort: customPort))")
     }
 
     static func isValidIPv4(_ raw: String) -> Bool {

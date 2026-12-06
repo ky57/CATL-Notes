@@ -113,6 +113,29 @@
     footerClock: $('footer-clock'),
     liveDot: $('live-dot'),
     liveText: $('live-text'),
+    latencyText: $('latency-text'),
+    bannerBar: $('banner-bar'),
+    bannerText: $('banner-text'),
+    bannerClose: $('banner-close'),
+    selectionCard: $('selection-card'),
+    selectionItem: $('selection-item'),
+    selectionLocation: $('selection-location'),
+    selectionQty: $('selection-qty'),
+    changePos: $('change-pos'),
+    changeQty: $('change-qty'),
+    archiveView: $('archive-view'),
+    archiveDialog: $('archive-dialog'),
+    archiveText: $('archive-text'),
+    archiveClose: $('archive-close'),
+    archiveCopy: $('archive-copy'),
+    customHost: $('custom-host'),
+    customPort: $('custom-port'),
+    customUse: $('custom-use'),
+    testConnection: $('test-connection'),
+    healthCard: $('health-card'),
+    healthTitle: $('health-title'),
+    healthDetail: $('health-detail'),
+    currentEndpoint: $('current-endpoint'),
     toastRegion: $('toast-region'),
   };
 
@@ -145,7 +168,26 @@
 
   function setLive(online) {
     els.liveDot.classList.toggle('is-offline', !online);
-    els.liveText.textContent = online ? '在线' : '连不上';
+    els.liveText.textContent = online ? '在线' : '离线';
+  }
+
+  function setLatency(ms) {
+    if (!els.latencyText) return;
+    const value = Number(ms);
+    els.latencyText.hidden = !(value > 0);
+    els.latencyText.textContent = value > 0 ? `${value} ms` : '';
+  }
+
+  function showBanner(message) {
+    if (!els.bannerBar) return;
+    els.bannerText.textContent = message;
+    els.bannerBar.hidden = false;
+  }
+
+  function hideBanner() {
+    if (!els.bannerBar) return;
+    els.bannerBar.hidden = true;
+    els.bannerText.textContent = '';
   }
 
   function pad2(value) {
@@ -302,6 +344,21 @@
 
   function updateSectionStates() {
     const item = selectedValue('item');
+
+    if (els.selectionCard) {
+      els.selectionCard.hidden = !item;
+      if (item) {
+        els.selectionItem.textContent = item;
+        els.selectionLocation.textContent = state.location
+          ? formatLocation(state.location)
+          : '还没选位置';
+        els.selectionQty.textContent = state.qty > 0 ? `×${state.qty}` : '还没选数量';
+        els.changeQty.disabled = !state.location;
+      }
+    }
+
+    // 旧布局里的状态文字；新布局已经用 selection-card 代替。
+    if (!els.itemState) return;
     if (!item) {
       els.itemState.textContent = '未选择';
       els.itemState.classList.remove('is-set');
@@ -349,9 +406,17 @@
   // 渲染
   // ------------------------------------------------------------------
   function setBarList(container, keys, counts, total, isItem = false) {
+    if (total <= 0) {
+      const empty = document.createElement('p');
+      empty.className = 'bar-empty';
+      empty.textContent = '这一天还没有记录';
+      container.replaceChildren(empty);
+      return;
+    }
     const fragment = document.createDocumentFragment();
     keys.forEach((key) => {
       const count = Number(counts[key] || 0);
+      if (count <= 0) return;
       const row = document.createElement('div');
       row.className = `bar-row${isItem ? ' is-item-row' : ''}`;
       const label = document.createElement('span');
@@ -780,9 +845,12 @@
       }
       renderAll();
       setLive(true);
+      hideBanner();
       if (!options.silent) clearFormAlert();
     } catch (error) {
       setLive(false);
+      setLatency(0);
+      showBanner(`连接服务器失败：${error.message}`);
       if (!options.silent) {
         showToast('读取失败', error.message, true);
       }
@@ -794,7 +862,9 @@
 
   async function bootstrap() {
     try {
+      const startedAt = performance.now();
       const data = await api('/api/bootstrap');
+      setLatency(Math.round(performance.now() - startedAt));
       state.today = data.today;
       state.date = data.date;
       state.lines = data.lines || state.lines;
@@ -814,6 +884,8 @@
       els.datePicker.max = state.today;
     } catch (error) {
       setLive(false);
+      setLatency(0);
+      showBanner(`暂时无法连接服务器：${error.message}`);
       els.emptyState.querySelector('p').textContent = '暂时无法连接服务器';
       showToast('无法加载数据', error.message, true);
       window.setTimeout(bootstrap, 4000);
@@ -1224,6 +1296,221 @@
   }
 
   // ------------------------------------------------------------------
+  // Tab 切换
+  // ------------------------------------------------------------------
+  const TAB_NAMES = ['record', 'report', 'summary', 'connect'];
+
+  function activateTab(name, options = {}) {
+    const target = TAB_NAMES.includes(name) ? name : 'record';
+    document.querySelectorAll('.tab-btn').forEach((button) => {
+      const active = button.dataset.tab === target;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('.tab-panel').forEach((panel) => {
+      panel.classList.toggle('is-active', panel.dataset.tab === target);
+    });
+    if (!options.silent) {
+      const nextHash = `#${target}`;
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(null, '', nextHash);
+      }
+    }
+    if (target === 'connect') renderEndpoints();
+    if (!options.keepScroll) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  function initTabs() {
+    document.querySelectorAll('.tab-btn').forEach((button) => {
+      button.addEventListener('click', () => activateTab(button.dataset.tab));
+    });
+    window.addEventListener('hashchange', () => {
+      const name = (window.location.hash || '').replace('#', '');
+      if (TAB_NAMES.includes(name)) activateTab(name, { silent: true });
+    });
+    const initial = (window.location.hash || '').replace('#', '');
+    activateTab(TAB_NAMES.includes(initial) ? initial : 'record', {
+      silent: true,
+      keepScroll: true,
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // 切换通信
+  // ------------------------------------------------------------------
+  const DEFAULT_SERVER_PORT = 46995;
+  const ENDPOINTS = [
+    { host: '192.168.1.10', title: '宿舍' },
+    { host: '100.109.67.110', title: '公司' },
+  ];
+
+  function isValidIPv4(raw) {
+    const parts = String(raw || '').trim().split('.');
+    if (parts.length !== 4) return false;
+    return parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
+  }
+
+  function parsePort(raw) {
+    const text = String(raw ?? '').trim();
+    if (!/^\d{1,5}$/.test(text)) return null;
+    const value = Number(text);
+    return value >= 1 && value <= 65535 ? value : null;
+  }
+
+  function currentPagePort() {
+    const explicit = parsePort(window.location.port);
+    if (explicit !== null) return explicit;
+    return window.location.protocol === 'https:' ? 443 : 80;
+  }
+
+  function storedCustomPort() {
+    try {
+      return parsePort(window.localStorage.getItem('catl.notes.customPort')) || DEFAULT_SERVER_PORT;
+    } catch (error) {
+      return DEFAULT_SERVER_PORT;
+    }
+  }
+
+  function renderEndpoints() {
+    const host = window.location.hostname;
+    document.querySelectorAll('.endpoint-card[data-host]').forEach((card) => {
+      const current = card.dataset.host === host;
+      card.classList.toggle('is-current', current);
+      const check = card.querySelector('.endpoint-check');
+      if (check) check.hidden = !current;
+    });
+
+    const customCard = $('endpoint-custom');
+    let stored = '';
+    try {
+      stored = window.localStorage.getItem('catl.notes.customHost') || '';
+    } catch (error) {
+      stored = '';
+    }
+    if (els.customHost && !els.customHost.value) els.customHost.value = stored;
+    const savedPort = storedCustomPort();
+    if (els.customPort && !els.customPort.value) els.customPort.value = String(savedPort);
+    const customCurrent = Boolean(stored) && stored === host
+      && !ENDPOINTS.some((endpoint) => endpoint.host === host)
+      && savedPort === currentPagePort();
+    if (customCard) {
+      customCard.classList.toggle('is-current', customCurrent);
+      const check = customCard.querySelector('.endpoint-check');
+      if (check) check.hidden = !customCurrent;
+    }
+    if (els.currentEndpoint) {
+      els.currentEndpoint.textContent = window.location.host || '本地文件';
+    }
+  }
+
+  function goToHost(raw, port = DEFAULT_SERVER_PORT) {
+    const host = String(raw || '').trim();
+    if (!isValidIPv4(host)) {
+      showToast('地址不对', '请输入有效的 IPv4 地址，不要带端口', true);
+      return;
+    }
+    const targetPort = parsePort(port);
+    if (targetPort === null) {
+      showToast('端口不对', '请输入 1–65535 之间的端口', true);
+      return;
+    }
+    window.location.href = `http://${host}:${targetPort}/`;
+  }
+
+  function saveCustomHost() {
+    const host = els.customHost.value.trim();
+    if (!isValidIPv4(host)) {
+      showToast('地址不对', '请输入有效的 IPv4 地址，不要带端口', true);
+      els.customHost.focus();
+      return;
+    }
+    const port = parsePort(els.customPort ? els.customPort.value : DEFAULT_SERVER_PORT);
+    if (port === null) {
+      showToast('端口不对', '请输入 1–65535 之间的端口', true);
+      if (els.customPort) els.customPort.focus();
+      return;
+    }
+    try {
+      window.localStorage.setItem('catl.notes.customHost', host);
+      window.localStorage.setItem('catl.notes.customPort', String(port));
+    } catch (error) {
+      // 隐私模式下无法写入本地存储，直接切过去即可。
+    }
+    goToHost(host, port);
+  }
+
+  async function testConnection() {
+    if (!els.testConnection) return;
+    const original = els.testConnection.textContent;
+    els.testConnection.disabled = true;
+    els.testConnection.textContent = '正在测试';
+    try {
+      const startedAt = performance.now();
+      const response = await fetch('/api/health', { cache: 'no-store' });
+      const data = await response.json();
+      const ms = Math.round(performance.now() - startedAt);
+      if (!response.ok || data.ok === false) {
+        throw new Error(data.error || `请求失败（${response.status}）`);
+      }
+      setLive(true);
+      setLatency(ms);
+      hideBanner();
+      els.healthCard.hidden = false;
+      els.healthTitle.textContent = `${data.app || 'CATL-CFBC'} ${data.version || ''}`.trim();
+      els.healthDetail.textContent =
+        `今天 ${Number(data.today_count || 0)} 条，累计 ${Number(data.total_count || 0)} 条 · ${ms} ms`;
+      showToast('连接正常', `${ms} ms`);
+    } catch (error) {
+      setLive(false);
+      setLatency(0);
+      els.healthCard.hidden = true;
+      showBanner(`连接服务器失败：${error.message}`);
+      showToast('连接失败', error.message, true);
+    } finally {
+      els.testConnection.disabled = false;
+      els.testConnection.textContent = original;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 查看归档
+  // ------------------------------------------------------------------
+  async function openArchive() {
+    if (!els.archiveDialog) return;
+    els.archiveText.textContent = '正在读取…';
+    if (!els.archiveDialog.open) els.archiveDialog.showModal();
+    try {
+      const response = await fetch(
+        `/api/daily/${encodeURIComponent(state.date)}.md`,
+        { cache: 'no-store' }
+      );
+      if (!response.ok) throw new Error('归档生成失败');
+      els.archiveText.textContent = await response.text();
+    } catch (error) {
+      els.archiveText.textContent = error.message;
+    }
+  }
+
+  async function copyArchive() {
+    const text = els.archiveText.textContent;
+    if (!text) return;
+    let copied = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch (error) {
+        copied = fallbackCopy(text);
+      }
+    } else {
+      copied = fallbackCopy(text);
+    }
+    showToast(copied ? '归档已复制' : '复制失败', copied ? state.date : '请手动选择文本复制', !copied);
+  }
+
+  // ------------------------------------------------------------------
   // 事件绑定
   // ------------------------------------------------------------------
   function bindEvents() {
@@ -1356,6 +1643,61 @@
     els.copyDigest.addEventListener('click', copyDigest);
     els.summaryGenerate.addEventListener('click', generateSummary);
     els.summaryCopy.addEventListener('click', copySummary);
+
+    if (els.changePos) {
+      els.changePos.addEventListener('click', () => {
+        const item = selectedValue('item');
+        if (item) openPos(item, 'form');
+      });
+    }
+    if (els.changeQty) {
+      els.changeQty.addEventListener('click', () => {
+        const item = selectedValue('item');
+        if (item && state.location) openQty(item, 'form');
+      });
+    }
+
+    if (els.bannerClose) els.bannerClose.addEventListener('click', hideBanner);
+    if (els.archiveView) els.archiveView.addEventListener('click', openArchive);
+    if (els.archiveClose) {
+      els.archiveClose.addEventListener('click', () => {
+        if (els.archiveDialog.open) els.archiveDialog.close();
+      });
+    }
+    if (els.archiveDialog) {
+      els.archiveDialog.addEventListener('click', (event) => {
+        if (event.target === els.archiveDialog) els.archiveDialog.close();
+      });
+    }
+    if (els.archiveCopy) els.archiveCopy.addEventListener('click', copyArchive);
+
+    document.querySelectorAll('.endpoint-card[data-host]').forEach((card) => {
+      card.addEventListener('click', () => goToHost(card.dataset.host));
+    });
+    if (els.customUse) els.customUse.addEventListener('click', saveCustomHost);
+    if (els.customHost) {
+      els.customHost.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          saveCustomHost();
+        }
+      });
+      els.customHost.addEventListener('input', () => {
+        els.customHost.value = els.customHost.value.replace(/[^\d.]/g, '').slice(0, 15);
+      });
+    }
+    if (els.customPort) {
+      els.customPort.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          saveCustomHost();
+        }
+      });
+      els.customPort.addEventListener('input', () => {
+        els.customPort.value = els.customPort.value.replace(/\D/g, '').slice(0, 5);
+      });
+    }
+    if (els.testConnection) els.testConnection.addEventListener('click', testConnection);
     els.editForm.addEventListener('submit', submitEdit);
     els.editCancel.addEventListener('click', closeEdit);
     els.editClose.addEventListener('click', closeEdit);
@@ -1400,6 +1742,8 @@
     if (!document.hidden) scheduleClock();
   });
   bindEvents();
+  initTabs();
+  renderEndpoints();
   bootstrap();
   startAutoRefresh();
 })();

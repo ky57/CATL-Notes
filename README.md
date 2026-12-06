@@ -4,7 +4,7 @@
 
 ## 连接
 
-iOS 应用里有 **宿舍**、**公司**、**自定义**。IP 可以自己填，端口保持 **9527**。
+iOS 应用里有 **宿舍**、**公司**、**自定义**。IP 和端口都可以自己填，自定义端口默认 **9527**。
 
 内置地址：
 
@@ -15,11 +15,11 @@ iOS 应用里有 **宿舍**、**公司**、**自定义**。IP 可以自己填，
 
 ## 安装
 
-未签名的安装包从 GitHub Release 下载。当前包是 **1.0.21（22）**：
+未签名的安装包从 GitHub Release 下载。当前包是 **1.0.22（23）**：
 
-https://github.com/ky57/CATL-Notes/releases/download/ipa-1.2.1/CATLNotes.ipa
+https://github.com/ky57/CATL-Notes/releases/download/ipa-1.2.2/CATLNotes.ipa
 
-LCSign 使用本仓库的 Releases。它按标签顺序取第一个，所以现在看到的是 `ipa-1.2.1`。这是标签排序，应用版本不是 1.2.1。
+LCSign 使用本仓库的 Releases。它按标签顺序取第一个，所以现在看到的是 `ipa-1.2.2`。这是标签排序，应用版本不是 1.2.2。
 
 ## 网页
 

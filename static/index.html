@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#083d88" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#04172e" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="CATL-Notes 故障记录：维修物品、位置、数量、故障原因。">
-  <title>CATL-Notes · 故障记录</title>
+  <meta name="description" content="CATL Notes 故障记录：维修物品、位置、数量、故障原因。">
+  <title>CATL Notes · 故障记录</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/style.css?v=16">
+  <link rel="stylesheet" href="/static/style.css?v=17">
 </head>
 <body>
   <a class="skip-link" href="#record-form">跳到填写表单</a>
@@ -18,14 +18,15 @@
     <div class="header-inner">
       <div class="brand">
         <div class="brand-copy">
-          <h1>CATL-Notes</h1>
+          <h1>CATL Notes</h1>
           <p class="brand-subtitle">故障记录</p>
         </div>
       </div>
       <div class="header-side">
-        <div class="live-pill">
+        <div class="live-pill" id="live-pill">
           <span class="live-dot" id="live-dot"></span>
-          <span id="live-text">在线</span>
+          <span id="live-text">检测中</span>
+          <span class="live-latency" id="latency-text" hidden></span>
         </div>
         <div class="header-clock">
           <strong id="header-time">--:--:--</strong>
@@ -36,79 +37,102 @@
     <div class="header-stripe" aria-hidden="true"></div>
   </header>
 
+  <div class="banner-bar" id="banner-bar" role="status" hidden>
+    <span class="banner-icon" aria-hidden="true">!</span>
+    <span class="banner-text" id="banner-text"></span>
+    <button type="button" class="banner-close" id="banner-close">关闭</button>
+  </div>
+
   <main class="app-main">
-    <section class="panel form-panel" aria-labelledby="form-title">
-      <div class="form-panel-inner">
-        <div class="panel-heading">
-          <div>
-            <h2 id="form-title">故障记录</h2>
+    <!-- 记录 -->
+    <section class="tab-panel is-active" id="tab-record" data-tab="record" role="tabpanel" aria-labelledby="tabbtn-record">
+      <section class="panel form-panel" aria-labelledby="form-title">
+        <div class="form-panel-inner">
+          <div class="panel-heading">
+            <div>
+              <p class="panel-kicker">CATL NOTES</p>
+              <h2 id="form-title">故障记录</h2>
+            </div>
+            <p class="panel-aside"><span class="req">*</span> 必填</p>
           </div>
-          <p class="panel-aside"><span class="req">*</span> 必填</p>
-        </div>
 
-        <div id="form-alert" class="form-alert" role="alert" hidden></div>
+          <div id="form-alert" class="form-alert" role="alert" hidden></div>
 
-        <form id="record-form" novalidate autocomplete="off">
-          <fieldset class="form-section" id="item-fieldset">
-            <legend class="sr-only">维修物品</legend>
-            <div class="section-head">
-              <span class="section-index">01</span>
-              <span class="section-copy">
-                <span class="section-title">维修物品</span>
-              </span>
-              <button type="button" class="text-btn" id="item-add-btn">其他</button>
-              <span class="section-state" id="item-state">未选择</span>
-            </div>
-            <div class="item-add" id="item-add" hidden>
-              <input id="item-add-input" type="text" maxlength="24" placeholder="分类名称" autocomplete="off">
-              <button type="button" class="btn btn-small" id="item-add-save">添加</button>
-            </div>
-            <div class="choice-grid choice-items" id="item-grid"></div>
-            <p class="field-error" id="item-error" hidden>请选择维修物品</p>
-          </fieldset>
+          <form id="record-form" novalidate autocomplete="off">
+            <fieldset class="form-section" id="item-fieldset">
+              <legend class="sr-only">维修物品</legend>
+              <div class="section-head">
+                <span class="section-index">01</span>
+                <span class="section-copy">
+                  <span class="section-title">维修物品</span>
+                  <span class="section-desc">点一下直接选位置</span>
+                </span>
+                <button type="button" class="text-btn" id="item-add-btn">其他</button>
+              </div>
+              <div class="item-add" id="item-add" hidden>
+                <input id="item-add-input" type="text" maxlength="24" placeholder="分类名称" autocomplete="off">
+                <button type="button" class="btn btn-small" id="item-add-save">添加</button>
+              </div>
+              <div class="choice-grid choice-items" id="item-grid"></div>
+              <p class="field-error" id="item-error" hidden>请选择维修物品</p>
+            </fieldset>
 
-          <div class="form-section" id="reason-section">
-            <div class="section-head static">
-              <span class="section-index">02</span>
-              <span class="section-copy">
-                <span class="section-title">故障原因</span>
-              </span>
-            </div>
-            <div class="textarea-wrap">
-              <textarea id="fault-reason" name="fault_reason" rows="5" maxlength="1000"
-                placeholder="现象、查到什么、怎么处理" aria-describedby="reason-hint"></textarea>
-              <div class="textarea-foot">
-                <span id="reason-hint">写具体一点，后面汇总直接用</span>
-                <span id="char-count">0 / 1000</span>
+            <div class="selection-card" id="selection-card" hidden>
+              <div class="selection-copy">
+                <strong id="selection-item">—</strong>
+                <span id="selection-location">还没选位置</span>
+                <span id="selection-qty" class="selection-qty">还没选数量</span>
+              </div>
+              <div class="selection-actions">
+                <button type="button" class="btn btn-small" id="change-pos">改位置</button>
+                <button type="button" class="btn btn-small btn-quiet" id="change-qty" disabled>改数量</button>
               </div>
             </div>
-            <p class="field-error" id="reason-error" hidden>请填写故障原因</p>
-          </div>
 
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary" id="submit-btn">
-              <span class="btn-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-                  <path d="M17 21v-8H7v8M7 3v5h8"/>
-                </svg>
-              </span>
-              <span id="submit-text">保存记录</span>
-              <span class="btn-kbd" aria-hidden="true">Ctrl ↵</span>
-            </button>
-            <button type="button" class="btn btn-ghost" id="reset-btn">
-              <span aria-hidden="true">↺</span> 清空
-            </button>
-          </div>
-          <p class="privacy-note">
-            <span class="privacy-dot" aria-hidden="true"></span>
-            记在这台服务器上，当天归档。
-          </p>
-        </form>
-      </div>
+            <div class="form-section" id="reason-section">
+              <div class="section-head static">
+                <span class="section-index">02</span>
+                <span class="section-copy">
+                  <span class="section-title">故障原因</span>
+                </span>
+              </div>
+              <div class="textarea-wrap">
+                <textarea id="fault-reason" name="fault_reason" rows="5" maxlength="1000"
+                  placeholder="现象、查到什么、怎么处理" aria-describedby="reason-hint"></textarea>
+                <div class="textarea-foot">
+                  <span id="reason-hint">写具体一点，后面汇总直接用</span>
+                  <span id="char-count">0 / 1000</span>
+                </div>
+              </div>
+              <p class="field-error" id="reason-error" hidden>请填写故障原因</p>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="submit-btn">
+                <span class="btn-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                    <path d="M17 21v-8H7v8M7 3v5h8"/>
+                  </svg>
+                </span>
+                <span id="submit-text">保存记录</span>
+                <span class="btn-kbd" aria-hidden="true">Ctrl ↵</span>
+              </button>
+              <button type="button" class="btn btn-ghost" id="reset-btn">
+                <span aria-hidden="true">↺</span> 清空
+              </button>
+            </div>
+            <p class="privacy-note">
+              <span class="privacy-dot" aria-hidden="true"></span>
+              记在这台服务器上，当天归档。
+            </p>
+          </form>
+        </div>
+      </section>
     </section>
 
-    <aside class="side-column" aria-label="记录概览与归档">
+    <!-- 报表 -->
+    <section class="tab-panel" id="tab-report" data-tab="report" role="tabpanel" aria-labelledby="tabbtn-report">
       <section class="panel overview-panel" aria-labelledby="overview-title">
         <div class="overview-head">
           <div>
@@ -166,73 +190,164 @@
             </svg>
           </div>
           <p>还没有记录</p>
-          <span>左边填完就会出现在这里</span>
+          <span>去「记录」里记一笔就会出现在这里</span>
         </div>
       </section>
+    </section>
 
-      <section class="panel summary-panel" aria-labelledby="summary-title">
-        <div class="overview-head">
+    <!-- 汇总 -->
+    <section class="tab-panel" id="tab-summary" data-tab="summary" role="tabpanel" aria-labelledby="tabbtn-summary">
+      <div class="panel-stack">
+        <section class="panel summary-panel" aria-labelledby="summary-title">
+          <div class="overview-head">
+            <div>
+              <h2 id="summary-title">每日汇总</h2>
+              <p class="overview-date">18:15 自动出，18:20 前能用</p>
+            </div>
+            <span class="summary-badge" id="summary-badge">18:20 前</span>
+          </div>
+          <div class="summary-box" id="summary-box" hidden>
+            <pre class="summary-text" id="summary-text"></pre>
+            <p class="summary-meta" id="summary-meta"></p>
+          </div>
+          <div class="summary-empty" id="summary-empty">
+            还没汇总。有记录就可以点「立即汇总」。
+          </div>
+          <div class="summary-actions">
+            <button type="button" class="btn btn-small" id="summary-generate">立即汇总</button>
+            <button type="button" class="btn btn-small btn-quiet" id="summary-copy" disabled>复制汇总</button>
+          </div>
+        </section>
+
+        <section class="panel archive-panel" aria-labelledby="archive-title">
+          <div class="archive-head">
+            <div>
+              <h2 id="archive-title">归档</h2>
+            </div>
+            <span class="archive-badge">自动</span>
+          </div>
+          <p class="archive-desc">零点生成当天的 Markdown，日报直接取。</p>
+
+          <div class="date-control">
+            <label for="date-picker">查看日期</label>
+            <div class="date-row">
+              <input type="date" id="date-picker" aria-label="选择要查看的日期">
+              <button type="button" class="btn btn-small" id="date-load">查看</button>
+              <button type="button" class="btn btn-small btn-quiet" id="date-today">今天</button>
+            </div>
+          </div>
+
+          <div class="archive-actions">
+            <button type="button" class="archive-link" id="archive-view">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>
+              </svg>
+              查看归档
+            </button>
+            <a class="archive-link" id="download-md" href="#" download>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>
+              </svg>
+              Markdown
+            </a>
+            <button type="button" class="archive-link" id="copy-digest">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>
+              </svg>
+              复制摘要
+            </button>
+          </div>
+          <p class="archive-note">最近数据：<span id="last-archive">—</span></p>
+        </section>
+      </div>
+    </section>
+
+    <!-- 连接 -->
+    <section class="tab-panel" id="tab-connect" data-tab="connect" role="tabpanel" aria-labelledby="tabbtn-connect">
+      <section class="panel connect-panel" aria-labelledby="connect-title">
+        <div class="panel-heading">
           <div>
-            <h2 id="summary-title">每日汇总</h2>
-            <p class="overview-date">18:15 自动出，18:20 前能用</p>
-          </div>
-          <span class="summary-badge" id="summary-badge">18:20 前</span>
-        </div>
-        <div class="summary-box" id="summary-box" hidden>
-          <pre class="summary-text" id="summary-text"></pre>
-          <p class="summary-meta" id="summary-meta"></p>
-        </div>
-        <div class="summary-empty" id="summary-empty">
-          还没汇总。有记录就可以点「立即汇总」。
-        </div>
-        <div class="summary-actions">
-          <button type="button" class="btn btn-small" id="summary-generate">立即汇总</button>
-          <button type="button" class="btn btn-small btn-quiet" id="summary-copy" disabled>复制汇总</button>
-        </div>
-      </section>
-
-      <section class="panel archive-panel" aria-labelledby="archive-title">
-        <div class="archive-head">
-          <div>
-            <h2 id="archive-title">归档</h2>
-          </div>
-          <span class="archive-badge">自动</span>
-        </div>
-        <p class="archive-desc">零点生成当天的 Markdown，日报直接取。</p>
-
-        <div class="date-control">
-          <label for="date-picker">查看日期</label>
-          <div class="date-row">
-            <input type="date" id="date-picker" aria-label="选择要查看的日期">
-            <button type="button" class="btn btn-small" id="date-load">查看</button>
-            <button type="button" class="btn btn-small btn-quiet" id="date-today">今天</button>
+            <p class="panel-kicker">SERVER</p>
+            <h2 id="connect-title">切换通信</h2>
           </div>
         </div>
 
-        <div class="archive-actions">
-          <a class="archive-link" id="download-md" href="#" download>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>
-            </svg>
-            Markdown
-          </a>
-          <button type="button" class="archive-link" id="copy-digest">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>
-            </svg>
-            复制摘要
+        <div class="endpoint-list" id="endpoint-list">
+          <button type="button" class="endpoint-card" data-host="192.168.1.10">
+            <span class="endpoint-copy">
+              <strong>宿舍</strong>
+              <span class="endpoint-addr">192.168.1.10:46995</span>
+            </span>
+            <span class="endpoint-check" aria-hidden="true">✓</span>
           </button>
+          <button type="button" class="endpoint-card" data-host="100.109.67.110">
+            <span class="endpoint-copy">
+              <strong>公司</strong>
+              <span class="endpoint-addr">100.109.67.110:46995</span>
+            </span>
+            <span class="endpoint-check" aria-hidden="true">✓</span>
+          </button>
+          <div class="endpoint-card endpoint-custom" id="endpoint-custom">
+            <span class="endpoint-copy">
+              <strong>add IP</strong>
+              <span class="custom-row">
+                <input id="custom-host" type="text" inputmode="decimal" maxlength="15" placeholder="输入 IP" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="自定义 IP">
+                <span class="custom-port" aria-hidden="true">:</span>
+                <input id="custom-port" class="custom-port-input" type="text" inputmode="numeric" maxlength="5" placeholder="46995" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="自定义端口">
+                <button type="button" class="btn btn-small" id="custom-use">使用</button>
+              </span>
+            </span>
+            <span class="endpoint-check" aria-hidden="true">✓</span>
+          </div>
         </div>
-        <p class="archive-note">最近数据：<span id="last-archive">—</span></p>
+
+        <button type="button" class="btn btn-primary connect-test" id="test-connection">测试连接</button>
+
+        <div class="health-card" id="health-card" hidden>
+          <strong id="health-title">CATL-CFBC</strong>
+          <p id="health-detail">今天 0 条，累计 0 条</p>
+        </div>
+
+        <p class="connect-note">
+          当前页面：<span class="mono" id="current-endpoint">—</span><br>
+          点上面的地址会直接打开对应服务器；也可以在这里输入同一局域网内的 IP。
+        </p>
       </section>
-    </aside>
+    </section>
   </main>
+
+  <nav class="tab-bar" role="tablist" aria-label="主导航">
+    <button type="button" class="tab-btn is-active" id="tabbtn-record" data-tab="record" role="tab" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>
+      </svg>
+      <span>记录</span>
+    </button>
+    <button type="button" class="tab-btn" id="tabbtn-report" data-tab="report" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>
+      </svg>
+      <span>报表</span>
+    </button>
+    <button type="button" class="tab-btn" id="tabbtn-summary" data-tab="summary" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>
+      </svg>
+      <span>汇总</span>
+    </button>
+    <button type="button" class="tab-btn" id="tabbtn-connect" data-tab="connect" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12a10 10 0 0 1 14 0"/><path d="M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>
+      </svg>
+      <span>连接</span>
+    </button>
+  </nav>
 
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="footer-mark" aria-hidden="true">N</span>
-        <span>CATL-Notes</span>
+        <span>CATL Notes</span>
       </div>
       <div class="footer-meta">
         <span>本机保存</span>
@@ -335,14 +450,33 @@
           </svg>
         </button>
       </div>
-      <p class="edit-meta">点某一天，右侧切到那天的记录和统计。</p>
+      <p class="edit-meta">点某一天，报表切到那天的记录和统计。</p>
       <div class="history-list" id="history-list"></div>
       <p class="history-empty" id="history-empty" hidden>还没有记录。</p>
     </div>
   </dialog>
 
+  <dialog class="edit-dialog archive-dialog" id="archive-dialog" aria-labelledby="archive-dialog-title">
+    <div class="edit-form">
+      <div class="edit-head">
+        <div>
+          <h3 id="archive-dialog-title">归档</h3>
+        </div>
+        <button type="button" class="icon-btn" id="archive-close" title="关闭" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6L6 18"/>
+          </svg>
+        </button>
+      </div>
+      <pre class="archive-text" id="archive-text">正在读取…</pre>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-ghost" id="archive-copy">复制</button>
+      </div>
+    </div>
+  </dialog>
+
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@ final class AppModel {
     private(set) var dormHost: String
     private(set) var companyHost: String
     private(set) var customHost: String
+    private(set) var customPort: Int
     private(set) var menuNames: [String: String]
     private(set) var online: Bool?
     private(set) var testLatencyMs: Int?
@@ -42,6 +43,7 @@ final class AppModel {
     private static let dormHostKey = "catl.notes.dormHost"
     private static let companyHostKey = "catl.notes.companyHost"
     private static let customHostKey = "catl.notes.customHost"
+    private static let customPortKey = "catl.notes.customPort"
     private static let menuNamesKey = "catl.notes.menuNames"
     private static let hiddenItemsKey = "catl.notes.hiddenItems"
     private static let defaultItems = ["堆垛机维修", "功率板", "ACDC", "DCDC", "中位机", "整理库房"]
@@ -49,7 +51,8 @@ final class AppModel {
     var displayAddress: String {
         let host = endpoint.resolvedHost(dorm: dormHost, company: companyHost, custom: customHost)
         guard ServerEndpoint.isValidIPv4(host) else { return "尚未填写" }
-        return host + " " + ServerEndpoint.portText
+        let port = endpoint.resolvedPort(customPort: customPort)
+        return "\(host):\(port)"
     }
 
     func host(for endpoint: ServerEndpoint) -> String {
@@ -80,6 +83,8 @@ final class AppModel {
         dormHost = Self.storedHost(Self.dormHostKey, fallback: ServerEndpoint.dormHostDefault)
         companyHost = Self.storedHost(Self.companyHostKey, fallback: ServerEndpoint.companyHostDefault)
         customHost = Self.storedHost(Self.customHostKey, fallback: "")
+        let storedPort = UserDefaults.standard.integer(forKey: Self.customPortKey)
+        customPort = (1...65535).contains(storedPort) ? storedPort : ServerEndpoint.defaultPort
         let stored = UserDefaults.standard.string(forKey: Self.endpointKey)
         if let stored, let saved = ServerEndpoint(rawValue: stored) {
             endpoint = saved
@@ -143,11 +148,36 @@ final class AppModel {
 
     @discardableResult
     func useCustomHost(_ raw: String) -> Bool {
-        let previous = endpoint
-        guard updateHost(raw, for: .custom) else { return false }
-        guard previous != .custom, endpoint != .custom else { return true }
-        endpoint = .custom
-        UserDefaults.standard.set(ServerEndpoint.custom.rawValue, forKey: Self.endpointKey)
+        useCustomEndpoint(host: raw, port: String(customPort))
+    }
+
+    @discardableResult
+    func useCustomEndpoint(host rawHost: String, port rawPort: String) -> Bool {
+        let host = rawHost.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard ServerEndpoint.isValidIPv4(host) else {
+            fail(host.isEmpty ? "请输入 IP 地址" : "请输入有效的 IPv4 地址，不要带端口")
+            return false
+        }
+        let portText = rawPort.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let port = Int(portText), (1...65535).contains(port) else {
+            fail(portText.isEmpty ? "请输入端口" : "端口需在 1–65535 之间")
+            return false
+        }
+        if endpoint == .custom, customHost == host, customPort == port {
+            return true
+        }
+        if customHost != host {
+            customHost = host
+            UserDefaults.standard.set(host, forKey: Self.customHostKey)
+        }
+        if customPort != port {
+            customPort = port
+            UserDefaults.standard.set(port, forKey: Self.customPortKey)
+        }
+        if endpoint != .custom {
+            endpoint = .custom
+            UserDefaults.standard.set(ServerEndpoint.custom.rawValue, forKey: Self.endpointKey)
+        }
         beginConnectionChange()
         return true
     }
@@ -462,7 +492,12 @@ final class AppModel {
     }
 
     private func makeClient() throws -> APIClient {
-        guard let url = endpoint.baseURL(dorm: dormHost, company: companyHost, custom: customHost) else {
+        guard let url = endpoint.baseURL(
+            dorm: dormHost,
+            company: companyHost,
+            custom: customHost,
+            customPort: customPort
+        ) else {
             throw APIError.server("请输入有效的 IP 地址")
         }
         return APIClient(baseURL: url)
