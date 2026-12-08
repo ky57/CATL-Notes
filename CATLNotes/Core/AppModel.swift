@@ -23,7 +23,7 @@ final class AppModel {
     private(set) var viewingDate = ""
     private var selectedDate = ""
 
-    private(set) var lines = ["L1", "L2", "L3", "L4", "L5", "L6"]
+    private(set) var lines = ["L23", "L24", "L25", "L26"]
     private(set) var sides = ["A面", "B面"]
     private(set) var temps = ["高温", "常温"]
     private(set) var stackerItem = "堆垛机维修"

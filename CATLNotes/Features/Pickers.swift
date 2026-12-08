@@ -60,7 +60,7 @@ struct ComposeSheet: View {
 
     private var locationSection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            sectionTitle("L1–L6")
+            sectionTitle("L23–L26")
             ChipGrid(labels: model.lines, selected: line, columns: 3) { value in
                 line = value
                 confirmIfComplete()

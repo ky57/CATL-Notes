@@ -5,11 +5,11 @@
   const state = {
     today: '',
     date: '',
-    lines: ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'],
+    lines: ['L23', 'L24', 'L25', 'L26'],
     sides: ['A面', 'B面'],
     temps: ['高温', '常温'],
     stackerItem: '堆垛机维修',
-    statLocations: ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'A面', 'B面'],
+    statLocations: ['L23', 'L24', 'L25', 'L26', 'A面', 'B面'],
     items: ['堆垛机维修', '功率板', 'ACDC', 'DCDC', '中位机'],
     stats: null,
     records: [],
@@ -281,7 +281,7 @@
   function parseLocation(location) {
     const parts = String(location || '').split('-');
     return {
-      line: parts[0] && /^L[1-6]$/.test(parts[0]) ? parts[0] : '',
+      line: parts[0] && /^L2[3-6]$/.test(parts[0]) ? parts[0] : '',
       side: parts[1] || '',
       temp: parts[2] || '',
     };
@@ -1002,7 +1002,7 @@
     lineBlock.className = 'pos-block';
     const lineTitle = document.createElement('div');
     lineTitle.className = 'pos-label';
-    lineTitle.textContent = '先选拉线 L1–L6';
+    lineTitle.textContent = '先选拉线 L23–L26';
     const lineRow = document.createElement('div');
     lineRow.className = 'pos-row pos-lines';
     state.lines.forEach((line) => {
@@ -1081,7 +1081,7 @@
       appendSideBlock();
       appendTempBlock();
     } else {
-      // 板件：先选 L1–L6，选完后才出现 A/B 面
+      // 板件：先选 L23–L26，选完后才出现 A/B 面
       els.posActions.hidden = true;
       appendLineBlock(() => {
         state.posSide = '';

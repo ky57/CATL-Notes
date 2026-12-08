@@ -34,12 +34,12 @@ APP_NAME = "CATL-CFBC 故障信息收集系统"
 APP_CODE = "CATL-CFBC"
 VERSION = "1.1.0"
 
-LINES = ["L1", "L2", "L3", "L4", "L5", "L6"]
+LINES = ["L23", "L24", "L25", "L26"]
 SIDES = ["A面", "B面"]
 TEMPS = ["高温", "常温"]
 STACKER_ITEM = "堆垛机维修"
 DEFAULT_ITEMS = [STACKER_ITEM, "功率板", "ACDC", "DCDC", "中位机"]
-# 统计柱统一按 L1–L6 归并（兼容旧数据里单独的 A面/B面）
+# 统计柱统一按 L23–L26 归并（兼容旧数据里单独的 A面/B面）
 STAT_LOCATIONS = LINES + SIDES
 MAX_ITEM_LEN = 24
 MAX_REASON = 1000
@@ -47,10 +47,10 @@ MAX_BODY = 64 * 1024
 SUMMARY_DEADLINE_HOUR = 18
 SUMMARY_DEADLINE_MINUTE = 15
 STACKER_LOCATION_RE = re.compile(
-    r"^(L[1-6])-(A面|B面)-(高温|常温)$"
+    r"^(L2[3-6])-(A面|B面)-(高温|常温)$"
 )
 BOARD_LOCATION_RE = re.compile(
-    r"^(L[1-6])-(A面|B面)$"
+    r"^(L2[3-6])-(A面|B面)$"
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -188,9 +188,9 @@ def clean_text(value: object) -> str:
 
 
 def normalize_line(value: object) -> str:
-    """保留位置字符串原样（可含中文「面/温」）；纯 L1–L6 仍转大写。"""
+    """保留位置字符串原样（可含中文「面/温」）；纯 L23–L26 仍转大写。"""
     text = clean_text(value)
-    if re.fullmatch(r"[Ll][1-6]", text):
+    if re.fullmatch(r"[Ll]2[3-6]", text):
         return text.upper()
     return text
 
@@ -200,7 +200,7 @@ def is_stacker_item(item: str) -> bool:
 
 
 def location_bucket(line: str) -> str:
-    """统计归并键：L1-A面-高温 / L1-A面 → L1；旧数据 A面 → A面。"""
+    """统计归并键：L23-A面-高温 / L23-A面 → L23；旧数据 A面 → A面。"""
     text = clean_text(line)
     match = STACKER_LOCATION_RE.fullmatch(text) or BOARD_LOCATION_RE.fullmatch(text)
     if match:
